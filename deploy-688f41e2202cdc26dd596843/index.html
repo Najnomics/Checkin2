@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dead Raisers Workforce Attendance</title>
+    <!-- Include Supabase JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Include a simple hashing library (NOT for production passwords!) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-sha256/0.9.0/sha256.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .check-in-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+        }
+        .check-in-btn:hover {
+            transform: translateY(-2px);
+        }
+        .check-in-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: -10px;
+        }
+        .close:hover {
+            color: black;
+        }
+        .phone-input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .status-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+            min-height: 20px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .already-checked-in {
+            background: #e2e3e5;
+            color: #383d41;
+            border: 1px solid #d6d8db;
+        }
+        /* Admin Panel Styles */
+        .admin-panel {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #f5f5f5;
+            overflow-y: auto;
+            z-index: 2000;
+        }
+        .admin-header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .admin-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .admin-section {
+            background: white;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .admin-section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-danger {
+            background: #dc3545;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .subgroup-card {
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+        }
+        .subgroup-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .member-list {
+            margin: 10px 0;
+        }
+        .present-list {
+            color: #28a745;
+        }
+        .absent-list {
+            color: #dc3545;
+        }
+        .member-item {
+            padding: 5px;
+            margin: 2px 0;
+            background: #f8f9fa;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+        /* --- Highlight CSS --- */
+        .highlight {
+            background-color: #ffeb3b !important; /* Yellow highlight */
+            font-weight: bold;
+            /* border: 2px dashed #ff9800; /* Optional: Orange dashed border */
+            animation: border-pulse 1s infinite; /* Optional: Pulsing border animation */
+        }
+
+        @keyframes border-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 152, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); }
+        }
+        /* --- End Highlight CSS --- */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .file-input {
+            border: 2px dashed #ddd;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .hidden {
+            display: none;
+        }
+        .admin-login {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            cursor: pointer;
+            font-size: 20px;
+            color: white;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s;
+        }
+        .admin-login:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+        .admin-login:active {
+            transform: scale(0.95);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+        .close-admin {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            float: right;
+        }
+        .submit-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Check-in Interface -->
+    <div class="container">
+        <div class="logo">Dead Raisers Workforce</div>
+        <div class="subtitle">Attendance Tracking System</div>
+        <button class="check-in-btn" id="checkInBtn" onclick="openCheckInModal()">Check In</button>
+        <div id="statusMessage"></div>
+    </div>
+    <!-- Admin Login Modal -->
+    <div id="adminLoginModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeAdminLoginModal()">&times;</span>
+            <h2>Admin Access</h2>
+            <input type="password" id="adminPasswordInput" class="phone-input" placeholder="Enter admin password">
+            <button class="submit-btn" onclick="validateAdminLogin()">Login</button>
+        </div>
+    </div>
+    <!-- Check-in Modal -->
+    <div id="checkInModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeCheckInModal()">&times;</span>
+            <h2>Enter Your Phone Number</h2>
+            <input type="tel" id="phoneInput" class="phone-input" placeholder="Enter your phone number" maxlength="15">
+            <button class="submit-btn" onclick="checkIn()">Check In</button>
+        </div>
+    </div>
+    <!-- Status Check Modal -->
+    <div id="statusCheckModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeStatusCheckModal()">&times;</span>
+            <h2>Check Your Status</h2>
+            <input type="tel" id="statusPhoneInput" class="phone-input" placeholder="Enter your phone number" maxlength="15">
+            <button class="submit-btn" onclick="checkStatus()">Check Status</button>
+        </div>
+    </div>
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="admin-panel">
+        <div class="admin-header">
+            <h1>Admin Dashboard - Dead Raisers Workforce Attendance</h1>
+            <button class="close-admin" onclick="closeAdmin()">Close Admin</button>
+        </div>
+        <div class="admin-content">
+            <!-- Statistics -->
+            <div class="admin-section">
+                <h3>Today's Statistics</h3>
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalMembers">0</div>
+                        <div>Total Members</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="presentCount">0</div>
+                        <div>Present</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="absentCount">0</div>
+                        <div>Absent</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="attendanceRate">0%</div>
+                        <div>Attendance Rate</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Live Dashboard -->
+            <div class="admin-section">
+                <h3>Live Attendance Dashboard</h3>
+                <div class="form-group">
+                    <label for="dashboardSearch">Search Dashboard (Name, Phone, Subgroup):</label>
+                    <input type="text" id="dashboardSearch" placeholder="Type to search..." oninput="filterDashboard()">
+                </div>
+                <div id="liveDashboard" class="dashboard-grid"></div>
+            </div>
+            <!-- Settings -->
+            <div class="admin-section">
+                <h3>Settings</h3>
+                <div class="form-group">
+                    <label>Check-in Cutoff Time:</label>
+                    <input type="time" id="cutoffTime" value="09:30">
+                    <button class="btn" onclick="updateCutoffTime()">Update Time</button>
+                </div>
+                <div class="form-group">
+                    <label>Change Admin Password:</label>
+                    <input type="password" id="currentPassword" placeholder="Current password">
+                    <input type="password" id="newPassword" placeholder="New password">
+                    <input type="password" id="confirmPassword" placeholder="Confirm new password">
+                    <button class="btn" onclick="changeAdminPassword()">Change Password</button>
+                </div>
+            </div>
+            <!-- Add Member -->
+            <div id="addMemberSection" class="admin-section"> <!-- Added ID -->
+                <h3>Add/Edit Member</h3> <!-- Changed title -->
+                <div class="form-group">
+                    <label>Name:</label>
+                    <input type="text" id="memberName" placeholder="Enter member name">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number:</label>
+                    <input type="tel" id="memberPhone" placeholder="Enter phone number">
+                </div>
+                <div class="form-group">
+                    <label>Subgroup:</label>
+                    <input type="text" id="memberSubgroup" placeholder="Enter subgroup name">
+                </div>
+                <button class="btn" onclick="addMember()">Add Member</button> <!-- This onclick will change dynamically -->
+                <button class="btn btn-secondary" onclick="resetMemberForm()">Reset Form</button> <!-- Added Reset button -->
+            </div>
+            <!-- Batch Add Members -->
+            <div class="admin-section">
+                <h3>Batch Add Members (CSV)</h3>
+                <div class="file-input" onclick="document.getElementById('csvFile').click()">
+                    <input type="file" id="csvFile" accept=".csv" style="display: none;" onchange="handleCSVUpload(event)">
+                    Click to upload CSV file<br>
+                    <small>Format: Name, Phone, Subgroup</small>
+                </div>
+                <button class="btn" onclick="processBatchMembers()">Process CSV</button>
+            </div>
+            <!-- Add Meeting Dates -->
+            <div class="admin-section">
+                <h3>Manage Meeting Dates</h3>
+                <div class="form-group">
+                    <label>Add Additional Meeting Date:</label>
+                    <input type="date" id="meetingDate">
+                    <button class="btn" onclick="addMeetingDate()">Add Date</button>
+                </div>
+                <div>
+                    <h4>Current Meeting Dates:</h4>
+                    <ul id="meetingDatesList"></ul>
+                </div>
+            </div>
+            <!-- Export Data -->
+            <div class="admin-section">
+                <h3>Export Data</h3>
+                <button class="btn" onclick="exportAttendanceData()">Export All Attendance Data (CSV)</button>
+                <button class="btn btn-secondary" onclick="exportMemberList()">Export Member List (CSV)</button>
+            </div>
+            <!-- Members List -->
+            <div id="allMembersSection" class="admin-section"> <!-- Added ID -->
+                <h3>All Members</h3>
+                <div class="form-group">
+                    <label for="memberSearch">Search Members (Name, Phone, Subgroup):</label>
+                    <input type="text" id="memberSearch" placeholder="Type to search..." oninput="filterMembers()">
+                </div>
+                <table id="membersTable">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Subgroup</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membersTableBody"></tbody>
+                </table>
+            </div>
+            <!-- Attendance History -->
+            <div class="admin-section">
+                <h3>Attendance History</h3>
+                <div class="form-group">
+                    <label>Select Date:</label>
+                    <input type="date" id="historyDate" onchange="loadAttendanceHistory()">
+                </div>
+                <div id="attendanceHistory"></div>
+            </div>
+        </div>
+    </div>
+    <!-- Admin Login Button -->
+    <button class="admin-login" onclick="promptAdminLogin()" title="Admin Access">⚙️</button>
+    <script>
+        // --- 1. SUPABASE CONFIGURATION ---
+        // Replace these with your actual Supabase project credentials
+        const SUPABASE_URL = 'https://jsontnuqndbbtkoectdo.supabase.co'; // e.g., 'https://xxxxx.supabase.co'
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impzb250bnVxbmRiYnRrb2VjdGRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM1NjI5MjEsImV4cCI6MjA2OTEzODkyMX0.8amJxac-_XghNMA-CJN9mgzkAymiFyO8d69vRlEM1Z0'; // e.g., 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+
+        // Initialize the Supabase client
+        // Supabase v2 from CDN exposes supabase.createClient globally
+        // Access via window to avoid variable name conflicts
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // --- 2. GLOBAL VARIABLES (to be fetched from Supabase) ---
+        let members = [];
+        let meetingDates = [];
+        let cutoffTime = '09:30';
+        let adminPasswordHash = '';
+        let attendanceRecords = {}; // Local cache for today's attendance
+
+        // --- 3. SUPABASE DATA FETCHING FUNCTIONS ---
+
+        async function fetchSettings() {
+            console.log("Fetching settings from Supabase...");
+            const { data, error } = await supabaseClient
+                .from('settings')
+                .select('cutoff_time, admin_password_hash')
+                .eq('id', 'global_settings')
+                .single();
+
+            if (error) {
+                console.error("Error fetching settings:", error);
+                alert("Failed to load settings. Please check your connection.");
+                return { cutoffTime: '09:30', adminPasswordHash: '' };
+            }
+            console.log("Settings fetched:", data);
+            return { cutoffTime: data?.cutoff_time || '09:30', adminPasswordHash: data?.admin_password_hash || '' };
+        }
+
+        async function fetchMembers() {
+            console.log("Fetching members from Supabase...");
+            const { data, error } = await supabaseClient
+                .from('members')
+                .select('id, name, phone, subgroup');
+
+            if (error) {
+                console.error("Error fetching members:", error);
+                alert("Failed to load member list. Please check your connection.");
+                return [];
+            }
+            console.log("Members fetched:", data);
+            return data || [];
+        }
+
+        async function fetchMeetingDates() {
+            console.log("Fetching meeting dates from Supabase...");
+            const { data, error } = await supabaseClient
+                .from('meeting_dates')
+                .select('meeting_date'); // Use the correct column name
+
+            if (error) {
+                console.error("Error fetching meeting dates:", error);
+                alert("Failed to load meeting dates. Please check your connection.");
+                return [];
+            }
+            // Convert date strings to the format used by your app if needed (YYYY-MM-DD)
+            const dates = (data || []).map(item => item.meeting_date); // Use correct property name
+            console.log("Meeting dates fetched:", dates);
+            return dates;
+        }
+
+        async function fetchAttendanceForDate(dateKey) {
+            console.log(`Fetching attendance for ${dateKey} from Supabase...`);
+            const { data, error } = await supabaseClient
+                .from('attendance')
+                .select('member_id, check_in_time, members(name, phone, subgroup)') // Join with members table
+                .eq('check_in_date', dateKey)
+                .order('check_in_time', { ascending: true }); // Optional: order by check-in time
+
+            if (error) {
+                console.error("Error fetching attendance:", error);
+                alert("Failed to load attendance data. Please check your connection.");
+                return {};
+            }
+
+            // Transform data into a format similar to your current `attendanceRecords[dateKey]`
+            // Key by phone number for easy lookup
+            const records = {};
+            data.forEach(record => {
+                if (record.members) { // Check if member data was joined correctly
+                    records[record.members.phone] = {
+                        name: record.members.name,
+                        subgroup: record.members.subgroup,
+                        checkInTime: new Date(record.check_in_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), // Format as HH:MM
+                        status: 'Present'
+                    };
+                }
+            });
+            console.log(`Attendance for ${dateKey} fetched:`, records);
+            return records;
+        }
+
+        // --- 4. SUPABASE DATA SAVING FUNCTIONS ---
+
+        async function saveCutoffTime(newCutoffTime) {
+            console.log("Saving new cutoff time to Supabase:", newCutoffTime);
+            const { data, error } = await supabaseClient
+                .from('settings')
+                .upsert({ id: 'global_settings', cutoff_time: newCutoffTime }, { onConflict: 'id' });
+
+            if (error) {
+                console.error("Error saving cutoff time:", error);
+                alert("Failed to update cutoff time.");
+                return false;
+            }
+            console.log("Cutoff time updated successfully in Supabase.");
+            return true;
+        }
+
+        async function saveMember(newMemberData) {
+            console.log("Saving new member to Supabase:", newMemberData);
+            // newMemberData should contain { name, phone, subgroup }
+            const { data, error } = await supabaseClient
+                .from('members')
+                .insert([newMemberData]);
+
+            if (error) {
+                console.error("Error saving member:", error);
+                if (error.code === '23505') { // Unique violation error code for Postgres
+                     alert("Phone number already exists.");
+                } else {
+                     alert("Failed to add member.");
+                }
+                return false;
+            }
+            console.log("Member added successfully to Supabase:", data);
+            return true;
+        }
+
+        async function saveMeetingDate(newDate) {
+            console.log("Saving new meeting date to Supabase:", newDate);
+            const { data, error } = await supabaseClient
+                .from('meeting_dates')
+                .insert([{ meeting_date: newDate }]); // Use correct column name
+
+            if (error) {
+                console.error("Error saving meeting date:", error);
+                // --- Handle the specific duplicate error ---
+                if (error.code === '23505') { // Unique violation
+                     // This is expected if the date already exists. We can treat it as "success" for the user's intent.
+                     console.log("Meeting date already exists in Supabase, no action needed.");
+                     return true; // Indicate success, as the goal (date being present) is achieved.
+                } else {
+                     // For any other error, show a message
+                     alert("Failed to add meeting date: " + error.message); // Show specific error message
+                     return false;
+                }
+            }
+            console.log("Meeting date added successfully to Supabase:", data);
+            return true;
+        }
+
+        async function saveAttendance(memberId, dateKey) {
+            console.log(`Recording attendance for member ${memberId} on ${dateKey} to Supabase...`);
+            const { data, error } = await supabaseClient
+                .from('attendance')
+                .insert([{ member_id: memberId, check_in_date: dateKey, check_in_time: new Date().toISOString() }]);
+
+            if (error) {
+                console.error("Error saving attendance:", error);
+                if (error.code === '23505') { // Unique violation - Duplicate check-in
+                     // This is the check for duplicate check-ins
+                     return { success: false, message: "DUPLICATE" };
+                } else {
+                     return { success: false, message: "Failed to record attendance." };
+                }
+            }
+            console.log("Attendance recorded successfully in Supabase:", data);
+            return { success: true };
+        }
+
+        async function updateMemberInDB(memberId, updatedMemberData) {
+            console.log("Updating member in Supabase:", memberId, updatedMemberData);
+            // updatedMemberData should contain { name, phone, subgroup }
+            const { data, error } = await supabaseClient
+                .from('members')
+                .update(updatedMemberData)
+                .eq('id', memberId); // Assuming you have the member's ID
+
+            if (error) {
+                console.error("Error updating member:", error);
+                alert("Failed to update member.");
+                return false;
+            }
+            console.log("Member updated successfully in Supabase:", data);
+            return true;
+        }
+
+        async function deleteMemberFromDB(memberId) {
+            console.log("Deleting member from Supabase:", memberId);
+            const { data, error } = await supabaseClient
+                .from('members')
+                .delete()
+                .eq('id', memberId);
+
+            if (error) {
+                console.error("Error deleting member:", error);
+                alert("Failed to delete member.");
+                return false;
+            }
+            console.log("Member deleted successfully from Supabase:", data);
+            return true;
+        }
+
+        async function updateAdminPasswordInDB(newHashedPassword) {
+            console.log("Updating admin password in Supabase...");
+            const { data, error } = await supabaseClient
+                .from('settings')
+                .upsert({ id: 'global_settings', admin_password_hash: newHashedPassword }, { onConflict: 'id' });
+
+            if (error) {
+                console.error("Error updating admin password:", error);
+                alert("Failed to update admin password.");
+                return false;
+            }
+            console.log("Admin password updated successfully in Supabase.");
+            return true;
+        }
+
+        // --- 5. UTILITY FUNCTIONS ---
+
+        function hashPassword(password) {
+            // Simple client-side hashing (NOT SECURE for production!)
+            return sha256(password);
+        }
+
+        function getCurrentAttendanceDate() {
+            return new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+        }
+
+        function isValidAttendanceDay() {
+            const today = new Date();
+            const todayString = today.toISOString().split('T')[0];
+            const isSunday = today.getDay() === 0;
+            const isAdditionalDate = meetingDates.includes(todayString);
+            return isSunday || isAdditionalDate;
+        }
+
+        function isWithinCheckInTime() {
+            const now = new Date();
+            const currentTime = now.getHours().toString().padStart(2, '0') + ':' +
+                               now.getMinutes().toString().padStart(2, '0');
+            return currentTime <= cutoffTime;
+        }
+
+        function showMessage(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.innerHTML = message;
+            statusDiv.className = `status-message ${type}`;
+            statusDiv.style.display = 'block';
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+                statusDiv.className = '';
+                statusDiv.style.display = 'none';
+            }, 8000); // Hide after 8 seconds
+        }
+
+
+        // --- 6. MODAL FUNCTIONS ---
+
+        function openCheckInModal() {
+            if (!isValidAttendanceDay()) {
+                showMessage('Check-ins are not open today. Attendance is only recorded on Sundays and scheduled meeting dates.', 'warning');
+                return;
+            }
+            if (!isWithinCheckInTime()) {
+                showMessage(`Check-in is closed. All check-ins must be completed before ${cutoffTime}.`, 'error');
+                return;
+            }
+            document.getElementById('checkInModal').style.display = 'block';
+            document.getElementById('phoneInput').focus();
+        }
+
+        function closeCheckInModal() {
+            document.getElementById('checkInModal').style.display = 'none';
+            document.getElementById('phoneInput').value = '';
+        }
+
+        function closeAdminLoginModal() {
+            document.getElementById('adminLoginModal').style.display = 'none';
+            document.getElementById('adminPasswordInput').value = '';
+        }
+
+        function closeStatusCheckModal() {
+            document.getElementById('statusCheckModal').style.display = 'none';
+            document.getElementById('statusPhoneInput').value = '';
+        }
+
+        function promptAdminLogin() {
+            document.getElementById('adminLoginModal').style.display = 'block';
+            document.getElementById('adminPasswordInput').focus();
+        }
+
+        // --- 7. MAIN CHECK-IN LOGIC ---
+
+        async function checkIn() {
+            const phoneNumber = document.getElementById('phoneInput').value.trim();
+            if (!phoneNumber) {
+                showMessage('Please enter your phone number.', 'error');
+                return;
+            }
+
+            if (!isValidAttendanceDay()) {
+                showMessage('Check-ins are not open today. Attendance is only recorded on Sundays and scheduled meeting dates.', 'warning');
+                return;
+            }
+
+            if (!isWithinCheckInTime()) {
+                showMessage(`Check-in is closed. All check-ins must be completed before ${cutoffTime}.`, 'error');
+                return;
+            }
+
+            // Find member in the fetched list
+            const member = members.find(m => m.phone === phoneNumber);
+            if (!member) {
+                showMessage('Phone number not found. Please contact an administrator to register.', 'error');
+                return;
+            }
+
+            // Record attendance via Supabase
+            const dateKey = getCurrentAttendanceDate();
+            const result = await saveAttendance(member.id, dateKey);
+
+            if (!result.success) {
+                if (result.message === "DUPLICATE") {
+                     // Fetch the existing check-in time if needed for display
+                     // For simplicity, we'll just show a generic message
+                     showMessage(`${member.name}, you have already checked in today.`, 'already-checked-in');
+                     closeCheckInModal();
+                     return;
+                } else {
+                     showMessage(result.message, 'error');
+                     return;
+                }
+            }
+
+            // Success: Show message
+            closeCheckInModal();
+            showMessage(`Welcome, ${member.name}! Check-in successful at ${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}.`, 'success');
+
+            // Optionally, trigger a refresh of the dashboard if admin panel is open
+            if (document.getElementById('adminPanel') && document.getElementById('adminPanel').style.display === 'block') {
+                 await updateDashboard(); // This will now fetch fresh data
+            }
+        }
+
+        // --- 8. ADMIN PANEL LOGIC ---
+
+        async function validateAdminLogin() {
+            const password = document.getElementById('adminPasswordInput').value;
+            console.log("--- Admin Login Debug ---");
+            console.log("1. Password entered by user:", "'" + password + "'");
+            console.log("2. Is password field empty?", password === '');
+
+            if (!password) {
+                console.log("3. Alerting: Please enter a password");
+                alert('Please enter a password');
+                return;
+            }
+
+            // Simple client-side hash check (NOT SECURE for production!)
+            const enteredHash = hashPassword(password);
+            console.log("4. Plain text password (for debugging only!):", "'" + password + "'");
+            console.log("5. Hash of entered password:", enteredHash);
+            console.log("6. Hash stored in Supabase/settings:", adminPasswordHash);
+            console.log("7. Are the hashes EXACTLY equal?", enteredHash === adminPasswordHash);
+            console.log("8. Is the stored hash NOT empty?", adminPasswordHash !== '');
+            console.log("9. Final condition (enteredHash === adminPasswordHash && adminPasswordHash):", enteredHash === adminPasswordHash && adminPasswordHash);
+
+            if (enteredHash === adminPasswordHash && adminPasswordHash) { // Check if hash was fetched
+                console.log("10. SUCCESS: Passwords match, opening admin panel.");
+                closeAdminLoginModal();
+                document.getElementById('adminPanel').style.display = 'block';
+                await loadAdminComponents(); // Load data for the admin panel
+            } else {
+                console.log("10. FAILURE: Passwords do not match or hash is invalid.");
+                alert('Incorrect password');
+                document.getElementById('adminPasswordInput').value = '';
+                document.getElementById('adminPasswordInput').focus();
+            }
+            console.log("--- End Admin Login Debug ---");
+        }
+
+        function closeAdmin() {
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+
+        async function loadAdminComponents() {
+            console.log("Loading admin components...");
+            // Ensure data is fresh
+            await initializeSystem(); // Re-fetch critical data
+
+            document.getElementById('cutoffTime').value = cutoffTime;
+            updateMembersTable();
+            updateMeetingDatesList();
+            await updateDashboard(); // Fetch fresh attendance data
+            console.log("Admin components loaded.");
+        }
+
+        async function updateCutoffTime() {
+            const newCutoffTime = document.getElementById('cutoffTime').value;
+            if (newCutoffTime) {
+                const success = await saveCutoffTime(newCutoffTime);
+                if (success) {
+                    cutoffTime = newCutoffTime; // Update local variable
+                    alert(`Cutoff time updated to ${cutoffTime} successfully! This change is now live for all devices.`);
+                }
+            }
+        }
+
+        async function changeAdminPassword() {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                alert('Please fill in all password fields.');
+                return;
+            }
+
+            // Simple client-side hash check (NOT SECURE for production!)
+            const currentHash = hashPassword(currentPassword);
+            if (currentHash !== adminPasswordHash) {
+                alert('Current password is incorrect');
+                document.getElementById('currentPassword').focus();
+                return;
+            }
+
+            if (newPassword.length < 6) {
+                alert('New password must be at least 6 characters long');
+                document.getElementById('newPassword').focus();
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                alert('New password and confirmation do not match');
+                document.getElementById('confirmPassword').focus();
+                return;
+            }
+
+            // Check if new password is the same as the old one (hashed)
+            const newHash = hashPassword(newPassword);
+            if (newHash === adminPasswordHash) {
+                alert('New password must be different from current password');
+                document.getElementById('newPassword').focus();
+                return;
+            }
+
+            // Update password via Supabase
+            const success = await updateAdminPasswordInDB(newHash);
+            if (success) {
+                adminPasswordHash = newHash; // Update local hash
+                // Clear form
+                document.getElementById('currentPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+                alert('Admin password changed successfully!');
+            }
+        }
+
+        async function addMember() {
+            const name = document.getElementById('memberName').value.trim();
+            const phone = document.getElementById('memberPhone').value.trim();
+            const subgroup = document.getElementById('memberSubgroup').value.trim();
+            if (!name || !phone || !subgroup) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            const success = await saveMember({ name, phone, subgroup });
+            if (success) {
+                // Fetch updated member list to reflect changes
+                members = await fetchMembers();
+                // Clear form
+                document.getElementById('memberName').value = '';
+                document.getElementById('memberPhone').value = '';
+                document.getElementById('memberSubgroup').value = '';
+                // Update UI if admin panel is open
+                if (document.getElementById('adminPanel').style.display === 'block') {
+                    updateMembersTable();
+                    await updateDashboard(); // If needed
+                }
+                alert('Member added successfully!');
+            }
+        }
+
+        async function addMeetingDate() {
+            const date = document.getElementById('meetingDate').value;
+            if (!date) {
+                alert('Please select a date');
+                return;
+            }
+
+            const success = await saveMeetingDate(date);
+            if (success) {
+                // Fetch updated dates to reflect changes
+                meetingDates = await fetchMeetingDates();
+                // Clear input
+                document.getElementById('meetingDate').value = '';
+                // Update UI if admin panel is open
+                if (document.getElementById('adminPanel').style.display === 'block') {
+                    updateMeetingDatesList();
+                }
+                alert('Meeting date added successfully!');
+            }
+        }
+
+        function updateMeetingDatesList() {
+            const list = document.getElementById('meetingDatesList');
+            list.innerHTML = '';
+            meetingDates.forEach(date => {
+                const li = document.createElement('li');
+                li.textContent = date; // Simple text for now
+                list.appendChild(li);
+            });
+        }
+
+        // --- NEW FUNCTIONS ---
+
+        // Function to populate the Add Member form for editing
+        function populateEditForm(phone) {
+            const member = members.find(m => m.phone === phone);
+            if (member) {
+                document.getElementById('memberName').value = member.name;
+                document.getElementById('memberPhone').value = member.phone;
+                document.getElementById('memberSubgroup').value = member.subgroup;
+                // Store the original phone number for identification during update
+                document.getElementById('memberPhone').dataset.originalPhone = member.phone;
+                // Change the Add Member button text to indicate editing
+                const addButton = document.querySelector('#addMemberSection button'); // Assuming a section ID
+                if (addButton) {
+                    addButton.textContent = 'Update Member';
+                    addButton.onclick = updateMember; // Change the button's action
+                }
+                // Optional: Scroll to the Add Member section
+                document.getElementById('addMemberSection').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        // Function to actually update the member details
+        async function updateMember() {
+            const name = document.getElementById('memberName').value.trim();
+            const phone = document.getElementById('memberPhone').value.trim();
+            const subgroup = document.getElementById('memberSubgroup').value.trim();
+            const originalPhone = document.getElementById('memberPhone').dataset.originalPhone;
+
+            if (!name || !phone || !subgroup) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            // Find the member in the local list (which should have the ID from Supabase)
+            const member = members.find(m => m.phone === originalPhone);
+            if (!member) {
+                alert('Member not found for update');
+                return;
+            }
+
+            // Check if the new phone number conflicts with another existing member (unless it's the same one)
+            if (phone !== originalPhone && members.find(m => m.phone === phone)) {
+                alert('Phone number already exists for another member');
+                return;
+            }
+
+            // Prepare data for Supabase update (include the ID)
+            const updatedMemberData = { name, phone, subgroup };
+
+            // Update member details in Supabase
+            const success = await updateMemberInDB(member.id, updatedMemberData); // Use member.id
+            if (success) {
+                // Re-fetch members to ensure consistency
+                members = await fetchMembers();
+                updateMembersTable();
+                await updateDashboard(); // Refresh dashboard
+
+                // Reset the form and button
+                resetMemberForm();
+                alert('Member details updated successfully!');
+            } // Error message handled inside updateMemberInDB
+        }
+
+        // Function to reset the Add Member form to its initial state
+        function resetMemberForm() {
+            document.getElementById('memberName').value = '';
+            document.getElementById('memberPhone').value = '';
+            document.getElementById('memberSubgroup').value = '';
+            delete document.getElementById('memberPhone').dataset.originalPhone; // Remove temporary data attribute
+
+            const addButton = document.querySelector('#addMemberSection button'); // Assuming a section ID
+            if (addButton) {
+                addButton.textContent = 'Add Member';
+                addButton.onclick = addMember; // Restore original action
+            }
+        }
+
+        // Function to delete a member
+        async function deleteMember(phone) {
+            if (confirm('Are you sure you want to delete this member?')) {
+                const member = members.find(m => m.phone === phone);
+                if (!member) {
+                    alert('Member not found.');
+                    return;
+                }
+
+                const success = await deleteMemberFromDB(member.id);
+                if (success) {
+                    // Re-fetch members to ensure consistency
+                    members = await fetchMembers();
+                    updateMembersTable();
+                    await updateDashboard(); // Refresh dashboard
+                    alert('Member deleted successfully!');
+                } // Error message handled inside deleteMemberFromDB
+            }
+        }
+
+        // --- Search and Filter Functions ---
+
+        // Filter members in the main table
+        function filterMembers() {
+            const searchTerm = document.getElementById('memberSearch').value.toLowerCase();
+            updateMembersTable(searchTerm); // Pass search term to update function
+        }
+
+        // Filter members in the live dashboard
+        function filterDashboard() {
+            const searchTerm = document.getElementById('dashboardSearch').value.toLowerCase();
+            // We'll need to modify updateLiveDashboard to accept a filter term
+            updateLiveDashboard(searchTerm); // Pass search term
+        }
+
+        // --- NEW HELPER FUNCTIONS FOR NAVIGATION ---
+
+        // Function to highlight a member in the dashboard (e.g., when clicked from the member list)
+        function highlightMemberInDashboard(phone) {
+            // Clear any previous highlights
+            document.querySelectorAll('#liveDashboard .member-item.highlight').forEach(el => el.classList.remove('highlight'));
+
+            // Find the member item in the dashboard and highlight it
+            const memberItem = document.querySelector(`#liveDashboard .member-item[data-phone="${phone}"]`);
+            if (memberItem) {
+                memberItem.classList.add('highlight');
+                memberItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                // Remove highlight after a few seconds
+                setTimeout(() => {
+                    memberItem.classList.remove('highlight');
+                }, 3000);
+            } else {
+                alert('Member not found in today\'s attendance dashboard (might be absent or subgroup is filtered out).');
+            }
+        }
+
+        // Function to scroll to a member's subgroup in the member table (placeholder, needs refinement)
+        // A simpler approach is to filter the table by subgroup.
+        function scrollToMemberInTable(subgroupName) {
+            // A practical way is to filter the member list by subgroup.
+            document.getElementById('memberSearch').value = subgroupName;
+            filterMembers();
+            // Scroll to the member list section
+            document.getElementById('allMembersSection').scrollIntoView({ behavior: 'smooth' });
+            alert(`Filtered members list by subgroup: ${subgroupName}`);
+        }
+
+        // --- END NEW HELPER FUNCTIONS ---
+
+        // --- 9. DASHBOARD & MEMBERS TABLE LOGIC (MODIFIED FOR SEARCH/FILTER/EDIT/DELETE) ---
+
+        // --- MODIFIED updateMembersTable function ---
+        function updateMembersTable(searchTerm = '') {
+            const tbody = document.getElementById('membersTableBody');
+            tbody.innerHTML = '';
+
+            // Filter members based on search term
+            let filteredMembers = members;
+            if (searchTerm) {
+                filteredMembers = members.filter(member =>
+                    member.name.toLowerCase().includes(searchTerm) ||
+                    member.phone.includes(searchTerm) || // Phone numbers are strings
+                    member.subgroup.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            if (filteredMembers.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td colspan="4" style="text-align: center;">No members found matching "${searchTerm}"</td>`;
+                tbody.appendChild(row);
+                return;
+            }
+
+            filteredMembers.forEach(member => {
+                const row = document.createElement('tr');
+                // Make name clickable to filter dashboard
+                row.innerHTML = `
+                    <td><a href="#" onclick="highlightMemberInDashboard('${member.phone}'); return false;" style="color: #667eea;">${member.name}</a></td>
+                    <td>${member.phone}</td>
+                    <td>${member.subgroup}</td>
+                    <td>
+                        <button class="btn" onclick="populateEditForm('${member.phone}')" style="padding: 5px 10px; background-color: #ffc107; color: black; border: none; border-radius: 3px; margin-right: 5px;">Edit</button>
+                        <button class="btn btn-danger" onclick="deleteMember('${member.phone}')" style="padding: 5px 10px;">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        // --- END MODIFIED updateMembersTable ---
+
+        // --- MODIFIED updateLiveDashboard function ---
+        function updateLiveDashboard(searchTerm = '') {
+            const dateKey = getCurrentAttendanceDate();
+            const todayAttendance = attendanceRecords[dateKey] || {};
+
+            // Group members by subgroup, applying search filter if provided
+            const subgroups = {};
+            let filteredMembers = members;
+            if (searchTerm) {
+                filteredMembers = members.filter(member =>
+                    member.name.toLowerCase().includes(searchTerm) ||
+                    member.phone.includes(searchTerm) ||
+                    member.subgroup.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            filteredMembers.forEach(member => {
+                // Only show subgroups that have members after filtering
+                if (!subgroups[member.subgroup]) {
+                    subgroups[member.subgroup] = { present: [], absent: [] };
+                }
+                if (todayAttendance[member.phone]) {
+                    subgroups[member.subgroup].present.push({...member, checkInTime: todayAttendance[member.phone].checkInTime}); // Include check-in time
+                } else {
+                    subgroups[member.subgroup].absent.push(member);
+                }
+            });
+
+            const dashboard = document.getElementById('liveDashboard');
+            dashboard.innerHTML = '';
+
+            if (Object.keys(subgroups).length === 0) {
+                dashboard.innerHTML = `<p style="text-align: center; width: 100%;">No members or subgroups found matching "${searchTerm}"</p>`;
+                return;
+            }
+
+            Object.keys(subgroups).forEach(subgroupName => {
+                const subgroup = subgroups[subgroupName];
+                // Only show subgroups with members present or absent after filtering
+                if (subgroup.present.length > 0 || subgroup.absent.length > 0) {
+                     const card = document.createElement('div');
+                     card.className = 'subgroup-card';
+                     // Make subgroup title also clickable for navigation
+                     card.innerHTML = `
+                         <div class="subgroup-title"><a href="#" onclick="scrollToMemberInTable('${subgroupName}'); return false;" style="color: inherit; text-decoration: none;">${subgroupName}</a></div>
+                         <div class="member-list present-list">
+                             <strong>Present (${subgroup.present.length}):</strong><br>
+                             ${subgroup.present.length > 0 ?
+                                 subgroup.present.map(m => `<div class="member-item" data-phone="${m.phone}">${m.name} <small>(${m.checkInTime})</small></div>`).join('') :
+                                 '<div class="member-item">-</div>'}
+                         </div>
+                         <div class="member-list absent-list">
+                             <strong>Absent (${subgroup.absent.length}):</strong><br>
+                             ${subgroup.absent.length > 0 ?
+                                 subgroup.absent.map(m => `<div class="member-item" data-phone="${m.phone}">${m.name}</div>`).join('') :
+                                 '<div class="member-item">-</div>'}
+                         </div>
+                     `;
+                     dashboard.appendChild(card);
+                }
+            });
+        }
+        // --- END MODIFIED updateLiveDashboard ---
+
+        // --- 10. INITIALIZE SYSTEM ---
+
+        async function initializeSystem() {
+            console.log("Initializing system with data from Supabase...");
+            try {
+                // --- Fetch ALL data from Supabase ---
+
+                // 1. Fetch Settings (Critical for Admin Login and Cutoff Time)
+                console.log("Fetching settings from Supabase...");
+                const settings = await fetchSettings();
+                cutoffTime = settings.cutoffTime;
+                adminPasswordHash = settings.adminPasswordHash;
+                console.log("Settings loaded: cutoffTime =", cutoffTime, ", adminPasswordHash =", adminPasswordHash);
+
+                // 2. Fetch Members
+                console.log("Fetching members from Supabase...");
+                members = await fetchMembers();
+                console.log("Members loaded:", members.length);
+
+                // 3. Fetch Meeting Dates
+                console.log("Fetching meeting dates from Supabase...");
+                meetingDates = await fetchMeetingDates();
+                console.log("Meeting dates loaded:", meetingDates);
+
+                // 4. Add today's date if needed (and sync local list)
+                const today = new Date();
+                const todayString = today.toISOString().split('T')[0];
+                const isSunday = today.getDay() === 0; // 0 = Sunday
+
+                if (isSunday && !meetingDates.includes(todayString)) {
+                    console.log("Today is Sunday and date not found, adding to Supabase for testing...");
+                    // Try to add to Supabase (saveMeetingDate now handles duplicates gracefully)
+                    const addSuccess = await saveMeetingDate(todayString);
+                    if (addSuccess) {
+                        console.log("Sunday date added or confirmed. Re-fetching meeting dates to ensure sync.");
+                        // Re-fetch to ensure our local list is perfectly in sync
+                        meetingDates = await fetchMeetingDates();
+                        console.log("Meeting dates re-fetched:", meetingDates);
+                    } else {
+                        console.warn("Failed to add Sunday's date, but continuing initialization.");
+                    }
+                } else if (isSunday) {
+                    console.log("Today is Sunday and date is already present.");
+                } else {
+                    console.log("Today is not Sunday, not adding automatically.");
+                }
+
+                console.log("System initialized.");
+            } catch (error) {
+                 console.error("Initialization error:", error);
+                 // Provide a more specific error message if possible
+                 let errorMessage = "Failed to initialize the system.";
+                 if (error.message) {
+                     errorMessage += " Error: " + error.message;
+                 }
+                 errorMessage += " Please check your connection and Supabase configuration.";
+                 alert(errorMessage);
+            }
+        }
+
+        // --- 11. DASHBOARD LOGIC ---
+
+        async function updateDashboard() {
+            console.log("Updating dashboard...");
+            // Fetch latest attendance data for today
+            const dateKey = getCurrentAttendanceDate();
+            attendanceRecords[dateKey] = await fetchAttendanceForDate(dateKey); // Update local cache
+
+            updateStatistics(); // Use local cache
+            updateLiveDashboard(); // Use local cache
+            console.log("Dashboard updated.");
+        }
+
+        function updateStatistics() {
+            const dateKey = getCurrentAttendanceDate();
+            const todayAttendance = attendanceRecords[dateKey] || {};
+            const totalMembers = members.length;
+            const presentCount = Object.keys(todayAttendance).length;
+            const absentCount = totalMembers - presentCount;
+            const attendanceRate = totalMembers > 0 ? Math.round((presentCount / totalMembers) * 100) : 0;
+
+            document.getElementById('totalMembers').textContent = totalMembers;
+            document.getElementById('presentCount').textContent = presentCount;
+            document.getElementById('absentCount').textContent = absentCount;
+            document.getElementById('attendanceRate').textContent = attendanceRate + '%';
+        }
+
+        // --- 12. CSV HANDLING ---
+
+        let csvData = [];
+
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const csv = e.target.result;
+                    parseCSV(csv);
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        function parseCSV(csv) {
+            const lines = csv.split('\n');
+            csvData = [];
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (line) {
+                    // Handle potential commas within quoted fields (basic)
+                    const parts = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
+                    if (parts && parts.length >= 3) {
+                        // Remove quotes if present
+                        const cleanParts = parts.map(p => p.trim().replace(/^"(.*)"$/, '$1'));
+                        csvData.push({
+                            name: cleanParts[0],
+                            phone: cleanParts[1],
+                            subgroup: cleanParts[2]
+                        });
+                    }
+                }
+            }
+            alert(`CSV parsed: ${csvData.length} members ready to import`);
+        }
+
+        async function processBatchMembers() {
+            if (csvData.length === 0) {
+                alert('Please upload a CSV file first');
+                return;
+            }
+            let addedCount = 0;
+            let errorCount = 0;
+            // Simple loop - for better performance with large batches, consider batch inserts
+            for (const member of csvData) {
+                // Basic validation
+                if (!member.name || !member.phone || !member.subgroup) {
+                    console.warn("Skipping invalid member ", member);
+                    errorCount++;
+                    continue;
+                }
+
+                const success = await saveMember(member);
+                if (success) {
+                    addedCount++;
+                } else {
+                    errorCount++; // Error message handled inside saveMember
+                }
+            }
+            // Refresh member list after processing
+            members = await fetchMembers();
+            updateMembersTable();
+            await updateDashboard();
+            alert(`Batch import complete!\nAdded: ${addedCount}\nErrors/Skipped: ${errorCount}`);
+            csvData = [];
+        }
+
+        // --- 13. EXPORT DATA ---
+
+        // You'll need to modify these functions to fetch data from Supabase instead of `attendanceRecords`
+        // This is a bit more complex as you need to query the database for all attendance.
+        // For now, leaving the placeholder functions.
+
+        function exportAttendanceData() {
+            alert("Export functionality needs to be updated to fetch from Supabase. This is a placeholder.");
+            // TODO: Fetch all attendance data from Supabase and generate CSV
+        }
+
+        function exportMemberList() {
+            let csv = 'Name,Phone,Subgroup\n';
+            members.forEach(member => {
+                csv += `"${member.name}","${member.phone}","${member.subgroup}"\n`;
+            });
+            downloadCSV(csv, 'member_list.csv');
+        }
+
+        function downloadCSV(csv, filename) {
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- 14. CHECK STATUS FUNCTION ---
+
+        async function checkStatus() {
+            const phoneNumber = document.getElementById('statusPhoneInput').value.trim();
+            if (!phoneNumber) {
+                alert('Please enter your phone number.');
+                return;
+            }
+
+            const dateKey = getCurrentAttendanceDate();
+            const todayAttendance = await fetchAttendanceForDate(dateKey); // Fetch today's attendance
+
+            const record = todayAttendance[phoneNumber];
+            const member = members.find(m => m.phone === phoneNumber);
+
+            if (!member) {
+                 alert('Phone number not found in the system.');
+                 return;
+            }
+
+            if (record) {
+                 showMessage(`${member.name}, you are marked as Present today at ${record.checkInTime}.`, 'success');
+            } else {
+                 if (isValidAttendanceDay() && isWithinCheckInTime()) {
+                      showMessage(`${member.name}, you have not checked in yet. Please check in now.`, 'warning');
+                 } else if (isValidAttendanceDay()) {
+                      showMessage(`${member.name}, check-in is closed for today.`, 'error');
+                 } else {
+                      showMessage(`Hello ${member.name}, today is not a scheduled attendance day.`, 'info'); // You might need to add 'info' style
+                 }
+            }
+            closeStatusCheckModal();
+        }
+
+        // --- 15. EVENT LISTENERS ---
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log("DOM loaded. Initializing system...");
+            await initializeSystem();
+
+            // Setup event listeners for Enter key in modals
+            const phoneInput = document.getElementById('phoneInput');
+            if (phoneInput) {
+                phoneInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') checkIn();
+                });
+            }
+            const adminPasswordInput = document.getElementById('adminPasswordInput');
+            if (adminPasswordInput) {
+                adminPasswordInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') validateAdminLogin();
+                });
+            }
+            const statusPhoneInput = document.getElementById('statusPhoneInput');
+            if(statusPhoneInput) {
+                statusPhoneInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') checkStatus(); // Assuming you have a checkStatus function
+                });
+            }
+
+            // Initially hide the status message
+            const statusDiv = document.getElementById('statusMessage');
+            if (statusDiv) {
+                statusDiv.style.display = 'none';
+            }
+
+            console.log("Event listeners attached.");
+        });
+
+    </script>
+</body>
+</html>
